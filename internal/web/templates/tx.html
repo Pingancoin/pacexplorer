@@ -1,0 +1,83 @@
+{{define "tx"}}
+{{template "head" .}}
+{{template "topbar" .}}
+{{template "statusbar" .}}
+{{$page := .Content}}
+<main class="shell detail-layout">
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <p class="eyebrow">Transaction</p>
+        <h1 class="mono wrap">{{$page.Tx.Hash}}</h1>
+      </div>
+    </div>
+
+    <dl class="detail-grid">
+      <div><dt>Block</dt><dd><a href="/block/{{$page.Tx.Height}}">#{{$page.Tx.Height}}</a></dd></div>
+      <div><dt>Block Hash</dt><dd class="mono wrap"><a href="/block/{{$page.Tx.BlockHash}}">{{shortHash $page.Tx.BlockHash}}</a></dd></div>
+      <div><dt>Time</dt><dd>{{$page.Tx.Time.Format "2006-01-02 15:04:05 UTC"}}</dd></div>
+      <div><dt>Coinbase</dt><dd>{{if $page.Tx.Coinbase}}yes{{else}}no{{end}}</dd></div>
+      <div><dt>Inputs</dt><dd>{{$page.Tx.InputCount}}</dd></div>
+      <div><dt>Outputs</dt><dd>{{$page.Tx.OutputCount}}</dd></div>
+      <div><dt>Total Output</dt><dd>{{$page.Tx.TotalOutput}} PAC</dd></div>
+      <div><dt>Confirmations</dt><dd>{{$page.Tx.Confirmations}}</dd></div>
+    </dl>
+  </section>
+
+  <section class="split-section">
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <h2>Inputs</h2>
+          <p>Referenced previous outputs.</p>
+        </div>
+      </div>
+      <div class="list">
+        {{range $page.Inputs}}
+        <div class="list-row neutral">
+          <div class="list-main">
+            {{if .IsNull}}
+            <strong>Coinbase</strong>
+            {{else}}
+            <a href="/tx/{{.Hash}}" class="mono wrap">{{.Hash}}</a>
+            {{end}}
+          </div>
+          <div class="list-value"><span>vout {{.Index}}</span></div>
+        </div>
+        {{else}}
+        <div class="empty">No inputs.</div>
+        {{end}}
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <h2>Outputs</h2>
+          <p>Destinations and values.</p>
+        </div>
+      </div>
+      <div class="list">
+        {{range $page.Outputs}}
+        <div class="list-row neutral">
+          <div class="list-main">
+            {{if .Address}}
+            <a href="/address/{{.Address}}" class="mono wrap">{{.Address}}</a>
+            {{else}}
+            <span class="mono wrap">{{.PkScript}}</span>
+            {{end}}
+          </div>
+          <div class="list-value">
+            <strong>{{.Value}}</strong>
+            <span>PAC</span>
+          </div>
+        </div>
+        {{else}}
+        <div class="empty">No outputs.</div>
+        {{end}}
+      </div>
+    </div>
+  </section>
+</main>
+{{template "footer" .}}
+{{end}}

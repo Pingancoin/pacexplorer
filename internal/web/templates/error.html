@@ -1,0 +1,16 @@
+{{define "error"}}
+{{template "head" .}}
+{{template "topbar" .}}
+{{template "statusbar" .}}
+<main class="shell detail-layout">
+  <section class="section hero-state">
+    <p class="eyebrow">Explorer</p>
+    <h1>{{.Error}}</h1>
+    <p>The explorer is still up. This page just could not resolve the requested chain object.</p>
+    <div class="action-row">
+      <a href="/">Back to overview</a>
+    </div>
+  </section>
+</main>
+{{template "footer" .}}
+{{end}}

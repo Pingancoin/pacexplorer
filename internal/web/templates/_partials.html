@@ -1,0 +1,67 @@
+{{define "head"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{{end}}
+
+{{define "topbar"}}
+<header class="topbar">
+  <div class="shell topbar-inner">
+    <div class="brand">
+      <a href="/" class="brand-mark">P</a>
+      <div class="brand-copy">
+        <a href="/" class="brand-name">Pingancoin Explorer</a>
+        <span class="brand-sub">Read-only chain view backed by pacdata</span>
+      </div>
+    </div>
+    <form action="/search" method="get" class="searchbar">
+      <input type="search" name="q" placeholder="Search height, block hash, txid, or address" autocomplete="off">
+      <button type="submit">Search</button>
+    </form>
+  </div>
+</header>
+{{end}}
+
+{{define "statusbar"}}
+<section class="statusband">
+  <div class="shell metrics">
+    <div class="metric">
+      <span class="metric-label">Network</span>
+      <strong>{{if .Status.Network}}{{.Status.Network}}{{else}}offline{{end}}</strong>
+    </div>
+    <div class="metric">
+      <span class="metric-label">Indexed Height</span>
+      <strong>{{.Status.IndexedHeight}}</strong>
+    </div>
+    <div class="metric">
+      <span class="metric-label">Blocks</span>
+      <strong>{{.Status.BlockCount}}</strong>
+    </div>
+    <div class="metric">
+      <span class="metric-label">Transactions</span>
+      <strong>{{.Status.TxCount}}</strong>
+    </div>
+    <div class="metric">
+      <span class="metric-label">Addresses</span>
+      <strong>{{.Status.AddressCount}}</strong>
+    </div>
+  </div>
+</section>
+{{end}}
+
+{{define "footer"}}
+<footer class="footer">
+  <div class="shell footer-inner">
+    <span>Pingancoin explorer</span>
+    <span>Indexed at {{if .Status.IndexedAt.IsZero}}n/a{{else}}{{.Status.IndexedAt.Format "2006-01-02 15:04:05 MST"}}{{end}}</span>
+  </div>
+</footer>
+</body>
+</html>
+{{end}}

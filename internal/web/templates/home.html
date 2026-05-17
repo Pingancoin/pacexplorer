@@ -1,0 +1,76 @@
+{{define "home"}}
+{{template "head" .}}
+{{template "topbar" .}}
+{{template "statusbar" .}}
+{{$page := .Content}}
+<main class="shell page-grid">
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <h1>Latest blocks</h1>
+        <p>The indexed tip and the most recent chain activity.</p>
+      </div>
+      <div class="tip-hash">{{shortHash .Status.IndexedHash}}</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Height</th>
+            <th>Hash</th>
+            <th>Time (UTC)</th>
+            <th>Txs</th>
+            <th>Difficulty</th>
+            <th>Miner Reward</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range $page.RecentBlocks}}
+          <tr>
+            <td><a href="/block/{{.Height}}">{{.Height}}</a></td>
+            <td><a href="/block/{{.Hash}}" class="mono">{{shortHash .Hash}}</a></td>
+            <td>{{.Time.Format "2006-01-02 15:04:05"}}</td>
+            <td>{{.TxCount}}</td>
+            <td>{{.Difficulty}}</td>
+            <td>{{.Subsidy}} PAC</td>
+          </tr>
+          {{else}}
+          <tr>
+            <td colspan="6" class="empty">No blocks indexed yet.</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section sidebar">
+    <div class="section-header">
+      <div>
+        <h2>Top addresses</h2>
+        <p>Current balances from the indexed snapshot.</p>
+      </div>
+    </div>
+    <div class="list">
+      {{range $page.RichList}}
+      <a href="/address/{{.Address}}" class="list-row">
+        <div class="list-main">
+          <span class="rank">#{{.Rank}}</span>
+          <div>
+            <strong class="mono">{{shortHash .Address}}</strong>
+            <span>{{.TxCount}} txs</span>
+          </div>
+        </div>
+        <div class="list-value">
+          <strong>{{.Balance}}</strong>
+          <span>PAC</span>
+        </div>
+      </a>
+      {{else}}
+      <div class="empty">No addresses indexed yet.</div>
+      {{end}}
+    </div>
+  </section>
+</main>
+{{template "footer" .}}
+{{end}}

@@ -1,0 +1,100 @@
+{{define "address"}}
+{{template "head" .}}
+{{template "topbar" .}}
+{{template "statusbar" .}}
+{{$page := .Content}}
+<main class="shell detail-layout">
+  <section class="section">
+    <div class="section-header">
+      <div>
+        <p class="eyebrow">Address</p>
+        <h1 class="mono wrap">{{$page.Address.Address}}</h1>
+      </div>
+    </div>
+
+    <dl class="detail-grid">
+      <div><dt>Balance</dt><dd>{{$page.Address.Balance}} PAC</dd></div>
+      <div><dt>Received</dt><dd>{{$page.Address.Received}} PAC</dd></div>
+      <div><dt>Sent</dt><dd>{{$page.Address.Sent}} PAC</dd></div>
+      <div><dt>Transactions</dt><dd>{{$page.Address.TxCount}}</dd></div>
+      <div><dt>UTXOs</dt><dd>{{$page.Address.UTXOCount}}</dd></div>
+      <div><dt>History Entries</dt><dd>{{$page.Address.HistoryCount}}</dd></div>
+    </dl>
+  </section>
+
+  <section class="split-section">
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <h2>Spendable outputs</h2>
+          <p>Current UTXOs held by this address.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tx</th>
+              <th>Vout</th>
+              <th>Height</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range $page.UTXOs}}
+            <tr>
+              <td><a href="/tx/{{.TxHash}}" class="mono">{{shortHash .TxHash}}</a></td>
+              <td>{{.Vout}}</td>
+              <td><a href="/block/{{.Height}}">{{.Height}}</a></td>
+              <td>{{.Value}} PAC</td>
+            </tr>
+            {{else}}
+            <tr>
+              <td colspan="4" class="empty">No UTXOs indexed for this address.</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <div>
+          <h2>History</h2>
+          <p>Received, sent, and net movement by transaction.</p>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tx</th>
+              <th>Height</th>
+              <th>Received</th>
+              <th>Sent</th>
+              <th>Net</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range $page.History}}
+            <tr>
+              <td><a href="/tx/{{.TxHash}}" class="mono">{{shortHash .TxHash}}</a></td>
+              <td><a href="/block/{{.Height}}">{{.Height}}</a></td>
+              <td>{{.Received}} PAC</td>
+              <td>{{.Sent}} PAC</td>
+              <td>{{.Net}} PAC</td>
+            </tr>
+            {{else}}
+            <tr>
+              <td colspan="5" class="empty">No history indexed for this address.</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+{{template "footer" .}}
+{{end}}
