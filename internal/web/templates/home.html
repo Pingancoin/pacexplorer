@@ -42,6 +42,15 @@
         </tbody>
       </table>
     </div>
+    {{if gt $page.BlockPager.TotalPages 1}}
+    <div class="pager-row">
+      <span class="pager-meta">Page {{$page.BlockPager.Page}} of {{$page.BlockPager.TotalPages}}</span>
+      <div class="pager">
+        {{if $page.BlockPager.PrevLink}}<a href="{{$page.BlockPager.PrevLink}}">Previous</a>{{end}}
+        {{if $page.BlockPager.NextLink}}<a href="{{$page.BlockPager.NextLink}}">Next</a>{{end}}
+      </div>
+    </div>
+    {{end}}
   </section>
 
   <section class="section sidebar">

@@ -339,6 +339,19 @@ tbody tr:last-child td {
   gap: 10px;
 }
 
+.pager-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 22px 22px;
+}
+
+.pager-meta {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
 .footer {
   padding: 0 0 28px;
 }
@@ -375,7 +388,8 @@ tbody tr:last-child td {
   .topbar-inner,
   .searchbar,
   .footer-inner,
-  .section-header {
+  .section-header,
+  .pager-row {
     display: grid;
   }
 

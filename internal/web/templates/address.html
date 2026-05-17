@@ -56,6 +56,15 @@
           </tbody>
         </table>
       </div>
+      {{if gt $page.UTXOPager.TotalPages 1}}
+      <div class="pager-row">
+        <span class="pager-meta">Page {{$page.UTXOPager.Page}} of {{$page.UTXOPager.TotalPages}}</span>
+        <div class="pager">
+          {{if $page.UTXOPager.PrevLink}}<a href="{{$page.UTXOPager.PrevLink}}">Previous</a>{{end}}
+          {{if $page.UTXOPager.NextLink}}<a href="{{$page.UTXOPager.NextLink}}">Next</a>{{end}}
+        </div>
+      </div>
+      {{end}}
     </div>
 
     <div class="section">
@@ -93,6 +102,15 @@
           </tbody>
         </table>
       </div>
+      {{if gt $page.HistoryPager.TotalPages 1}}
+      <div class="pager-row">
+        <span class="pager-meta">Page {{$page.HistoryPager.Page}} of {{$page.HistoryPager.TotalPages}}</span>
+        <div class="pager">
+          {{if $page.HistoryPager.PrevLink}}<a href="{{$page.HistoryPager.PrevLink}}">Previous</a>{{end}}
+          {{if $page.HistoryPager.NextLink}}<a href="{{$page.HistoryPager.NextLink}}">Next</a>{{end}}
+        </div>
+      </div>
+      {{end}}
     </div>
   </section>
 </main>

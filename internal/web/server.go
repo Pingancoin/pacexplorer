@@ -36,6 +36,7 @@ type ViewData struct {
 type HomePage struct {
 	RecentBlocks []BlockListItem
 	RichList     []RichListItem
+	BlockPager   Pager
 }
 
 type BlockPage struct {
@@ -55,9 +56,11 @@ type TxPage struct {
 }
 
 type AddressPage struct {
-	Address AddressHeader
-	UTXOs   []UTXOView
-	History []HistoryView
+	Address      AddressHeader
+	UTXOs        []UTXOView
+	History      []HistoryView
+	UTXOPager    Pager
+	HistoryPager Pager
 }
 
 type BlockListItem struct {
@@ -133,6 +136,13 @@ type HistoryView struct {
 	Net       string
 }
 
+type Pager struct {
+	Page       int
+	TotalPages int
+	PrevLink   string
+	NextLink   string
+}
+
 func New(client *pacdata.Client) (*Server, error) {
 	funcs := template.FuncMap{
 		"shortHash": shortHash,
@@ -183,12 +193,13 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	blocks, err := s.loadRecentBlocks(r.Context(), status, 12)
+	blockPage := queryInt(r, "page", 1)
+	blocks, pager, err := s.loadRecentBlocks(r.Context(), status, blockPage, 12)
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	richlist, err := s.client.RichList(r.Context(), 10)
+	richlist, err := s.client.RichListPage(r.Context(), 1, 10)
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
@@ -211,6 +222,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		Content: HomePage{
 			RecentBlocks: blocks,
 			RichList:     items,
+			BlockPager:   pager,
 		},
 	})
 }
@@ -351,8 +363,20 @@ func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	utxos := make([]UTXOView, 0, len(record.UTXOs))
-	for _, utxo := range record.UTXOs {
+	utxoPage := queryInt(r, "utxo_page", 1)
+	historyPage := queryInt(r, "history_page", 1)
+	utxoList, err := s.client.AddressUTXOs(r.Context(), address, utxoPage, 10)
+	if err != nil {
+		s.renderUpstreamError(w, r, err)
+		return
+	}
+	historyList, err := s.client.AddressHistory(r.Context(), address, historyPage, 10)
+	if err != nil {
+		s.renderUpstreamError(w, r, err)
+		return
+	}
+	utxos := make([]UTXOView, 0, len(utxoList.Entries))
+	for _, utxo := range utxoList.Entries {
 		utxos = append(utxos, UTXOView{
 			TxHash:   utxo.TxHash,
 			Vout:     utxo.Vout,
@@ -361,8 +385,8 @@ func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
 			Coinbase: utxo.Coinbase,
 		})
 	}
-	history := make([]HistoryView, 0, len(record.History))
-	for _, item := range record.History {
+	history := make([]HistoryView, 0, len(historyList.Entries))
+	for _, item := range historyList.Entries {
 		history = append(history, HistoryView{
 			TxHash:    item.TxHash,
 			Height:    item.Height,
@@ -389,8 +413,10 @@ func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
 				UTXOCount:    len(record.UTXOs),
 				HistoryCount: len(record.History),
 			},
-			UTXOs:   utxos,
-			History: history,
+			UTXOs:        utxos,
+			History:      history,
+			UTXOPager:    pagerForAddress(record.Address, "utxo_page", utxoList.PageInfo, historyPage),
+			HistoryPager: pagerForAddress(record.Address, "history_page", historyList.PageInfo, utxoPage),
 		},
 	})
 }
@@ -425,23 +451,16 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	s.renderError(w, r, http.StatusNotFound, "No block, transaction, or address matched that search")
 }
 
-func (s *Server) loadRecentBlocks(ctx context.Context, status pacdata.Status, count int) ([]BlockListItem, error) {
+func (s *Server) loadRecentBlocks(ctx context.Context, status pacdata.Status, page int, count int) ([]BlockListItem, Pager, error) {
 	if count <= 0 {
-		return nil, nil
+		return nil, Pager{}, nil
 	}
-	if status.IndexedHeight == 0 {
-		return []BlockListItem{}, nil
+	list, err := s.client.Blocks(ctx, page, count)
+	if err != nil {
+		return nil, Pager{}, err
 	}
-	start := int(status.IndexedHeight) - count + 1
-	if start < 1 {
-		start = 1
-	}
-	items := make([]BlockListItem, 0, count)
-	for height := int(status.IndexedHeight); height >= start; height-- {
-		block, err := s.client.Block(ctx, strconv.Itoa(height))
-		if err != nil {
-			return nil, err
-		}
+	items := make([]BlockListItem, 0, len(list.Entries))
+	for _, block := range list.Entries {
 		items = append(items, BlockListItem{
 			Height:        block.Height,
 			Hash:          block.Hash,
@@ -453,7 +472,7 @@ func (s *Server) loadRecentBlocks(ctx context.Context, status pacdata.Status, co
 			Confirmations: status.IndexedHeight - block.Height + 1,
 		})
 	}
-	return items, nil
+	return items, pagerFromPageInfo(list.PageInfo, "/"), nil
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, statusCode int, data ViewData) {
@@ -506,4 +525,52 @@ func shortHash(input string) string {
 		return input
 	}
 	return input[:10] + "..." + input[len(input)-4:]
+}
+
+func queryInt(r *http.Request, key string, fallback int) int {
+	raw := strings.TrimSpace(r.URL.Query().Get(key))
+	if raw == "" {
+		return fallback
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func pagerFromPageInfo(info pacdata.PageInfo, basePath string) Pager {
+	pager := Pager{
+		Page:       info.Page,
+		TotalPages: info.TotalPages,
+	}
+	if info.HasPrev {
+		pager.PrevLink = fmt.Sprintf("%s?page=%d", basePath, info.Page-1)
+	}
+	if info.HasNext {
+		pager.NextLink = fmt.Sprintf("%s?page=%d", basePath, info.Page+1)
+	}
+	return pager
+}
+
+func pagerForAddress(address string, field string, info pacdata.PageInfo, otherPage int) Pager {
+	pager := Pager{
+		Page:       info.Page,
+		TotalPages: info.TotalPages,
+	}
+	base := "/address/" + address
+	if info.HasPrev {
+		pager.PrevLink = fmt.Sprintf("%s?%s=%d&%s=%d", base, field, info.Page-1, otherField(field), otherPage)
+	}
+	if info.HasNext {
+		pager.NextLink = fmt.Sprintf("%s?%s=%d&%s=%d", base, field, info.Page+1, otherField(field), otherPage)
+	}
+	return pager
+}
+
+func otherField(field string) string {
+	if field == "utxo_page" {
+		return "history_page"
+	}
+	return "utxo_page"
 }

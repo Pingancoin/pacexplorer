@@ -7,6 +7,7 @@ Minimal Pingancoin block explorer powered by `pacdata`.
 - Serves a read-only web explorer for Pingancoin chain data.
 - Reads indexed data from a running `pacdata` instance.
 - Provides homepage, block, transaction, address, and search flows.
+- Supports paginated block lists plus paginated address UTXO and history views.
 - Uses server-rendered Go templates, so it runs without a frontend toolchain.
 
 ## Run
@@ -24,9 +25,11 @@ Open [http://127.0.0.1:9709](http://127.0.0.1:9709).
 ## Routes
 
 - `/`
+- `/?page=2`
 - `/block/{height-or-hash}`
 - `/tx/{txid}`
 - `/address/{address}`
+- `/address/{address}?utxo_page=2&history_page=2`
 - `/search?q=...`
 - `/healthz`
 

@@ -27,6 +27,15 @@ type Status struct {
 	AddressCount  int       `json:"addresses"`
 }
 
+type PageInfo struct {
+	Page       int  `json:"page"`
+	Limit      int  `json:"limit"`
+	Total      int  `json:"total"`
+	TotalPages int  `json:"total_pages"`
+	HasPrev    bool `json:"has_prev"`
+	HasNext    bool `json:"has_next"`
+}
+
 type Block struct {
 	Height     uint32   `json:"height"`
 	Hash       string   `json:"hash"`
@@ -98,9 +107,26 @@ type AddressSummary struct {
 	TxCount  int    `json:"tx_count"`
 }
 
+type BlockListResponse struct {
+	PageInfo
+	Entries []Block `json:"entries"`
+}
+
 type RichListResponse struct {
-	Limit   int              `json:"limit"`
+	PageInfo
 	Entries []AddressSummary `json:"entries"`
+}
+
+type AddressUTXOListResponse struct {
+	Address string `json:"address"`
+	PageInfo
+	Entries []AddressUTXO `json:"entries"`
+}
+
+type AddressHistoryListResponse struct {
+	Address string `json:"address"`
+	PageInfo
+	Entries []AddressHistory `json:"entries"`
 }
 
 func New(baseURL string) *Client {
@@ -124,6 +150,12 @@ func (c *Client) Block(ctx context.Context, id string) (Block, error) {
 	return block, err
 }
 
+func (c *Client) Blocks(ctx context.Context, page int, limit int) (BlockListResponse, error) {
+	var blocks BlockListResponse
+	err := c.get(ctx, fmt.Sprintf("/blocks?page=%d&limit=%d", page, limit), &blocks)
+	return blocks, err
+}
+
 func (c *Client) Tx(ctx context.Context, txid string) (Tx, error) {
 	var tx Tx
 	err := c.get(ctx, "/tx/"+url.PathEscape(txid), &tx)
@@ -138,8 +170,26 @@ func (c *Client) Address(ctx context.Context, address string) (Address, error) {
 
 func (c *Client) RichList(ctx context.Context, limit int) (RichListResponse, error) {
 	var list RichListResponse
-	path := fmt.Sprintf("/richlist?limit=%d", limit)
+	path := fmt.Sprintf("/richlist?page=%d&limit=%d", 1, limit)
 	err := c.get(ctx, path, &list)
+	return list, err
+}
+
+func (c *Client) RichListPage(ctx context.Context, page int, limit int) (RichListResponse, error) {
+	var list RichListResponse
+	err := c.get(ctx, fmt.Sprintf("/richlist?page=%d&limit=%d", page, limit), &list)
+	return list, err
+}
+
+func (c *Client) AddressUTXOs(ctx context.Context, address string, page int, limit int) (AddressUTXOListResponse, error) {
+	var list AddressUTXOListResponse
+	err := c.get(ctx, fmt.Sprintf("/address/%s/utxos?page=%d&limit=%d", url.PathEscape(address), page, limit), &list)
+	return list, err
+}
+
+func (c *Client) AddressHistory(ctx context.Context, address string, page int, limit int) (AddressHistoryListResponse, error) {
+	var list AddressHistoryListResponse
+	err := c.get(ctx, fmt.Sprintf("/address/%s/history?page=%d&limit=%d", url.PathEscape(address), page, limit), &list)
 	return list, err
 }
 
