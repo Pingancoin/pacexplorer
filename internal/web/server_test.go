@@ -2,10 +2,13 @@ package web_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -40,7 +43,12 @@ func TestExplorerPages(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	server, err := web.New(pacdata.New(upstream.URL))
+	server, err := web.New(pacdata.New(upstream.URL), web.Options{
+		CacheTTL: 30 * time.Second,
+		Labels: map[string]string{
+			"Paddr": "Treasury",
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +63,13 @@ func TestExplorerPages(t *testing.T) {
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("%s returned %s", path, resp.Status)
 		}
-		resp.Body.Close()
+		body := mustReadBody(t, resp)
+		if path == "/" && !strings.Contains(body, "Treasury") {
+			t.Fatalf("home page missing label: %s", body)
+		}
+		if path == "/address/Paddr" && !strings.Contains(body, "Treasury") {
+			t.Fatalf("address page missing label: %s", body)
+		}
 	}
 }
 
@@ -84,7 +98,11 @@ func TestSearchRedirects(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	server, err := web.New(pacdata.New(upstream.URL))
+	server, err := web.New(pacdata.New(upstream.URL), web.Options{
+		Labels: map[string]string{
+			"Paddr": "Treasury",
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +133,7 @@ func TestSearchRedirects(t *testing.T) {
 	checkRedirect("2", "/block/2")
 	checkRedirect(strings.Repeat("a", 64), "/tx/"+strings.Repeat("a", 64))
 	checkRedirect("Paddr", "/address/Paddr")
+	checkRedirect("Treasury", "/address/Paddr")
 }
 
 func TestHelpers(t *testing.T) {
@@ -122,4 +141,99 @@ func TestHelpers(t *testing.T) {
 	if got := pacdata.FormatPAC(123456789); got != "1.23456789" {
 		t.Fatalf("FormatPAC = %s", got)
 	}
+}
+
+func TestHealthEndpoint(t *testing.T) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/status" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"network":"simnet","indexed_height":2,"indexed_hash":"block2","indexed_at":"2026-05-17T04:30:48Z","blocks":2,"transactions":2,"addresses":1}`))
+	}))
+	defer upstream.Close()
+
+	server, err := web.New(pacdata.New(upstream.URL), web.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := httptest.NewServer(server.Handler())
+	defer app.Close()
+
+	resp, err := http.Get(app.URL + "/healthz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("health returned %s", resp.Status)
+	}
+	var payload map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload["ok"] != true {
+		t.Fatalf("health payload = %#v", payload)
+	}
+}
+
+func TestHomeCaching(t *testing.T) {
+	var statusHits atomic.Int32
+	var blocksHits atomic.Int32
+	var richHits atomic.Int32
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/status":
+			statusHits.Add(1)
+			_, _ = w.Write([]byte(`{"network":"simnet","indexed_height":2,"indexed_hash":"block2","indexed_at":"2026-05-17T04:30:48Z","blocks":2,"transactions":2,"addresses":1}`))
+		case "/blocks":
+			blocksHits.Add(1)
+			_, _ = w.Write([]byte(`{"page":1,"limit":12,"total":2,"total_pages":1,"has_prev":false,"has_next":false,"entries":[{"height":2,"hash":"block2","prevhash":"block1","bits":"207fffff","nonce":0,"time":1780272300,"difficulty":"1.0000","subsidy":1692065961,"txids":["tx2"]},{"height":1,"hash":"block1","prevhash":"genesis","bits":"207fffff","nonce":0,"time":1780272150,"difficulty":"1.0000","subsidy":1692065961,"txids":["tx1"]}]}`))
+		case "/richlist":
+			richHits.Add(1)
+			_, _ = w.Write([]byte(`{"page":1,"limit":10,"total":1,"total_pages":1,"has_prev":false,"has_next":false,"entries":[{"address":"Paddr","balance":1607462662,"received":1607462662,"sent":0,"tx_count":1}]}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer upstream.Close()
+
+	server, err := web.New(pacdata.New(upstream.URL), web.Options{CacheTTL: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := httptest.NewServer(server.Handler())
+	defer app.Close()
+
+	for i := 0; i < 2; i++ {
+		resp, err := http.Get(app.URL + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("home returned %s", resp.Status)
+		}
+		resp.Body.Close()
+	}
+
+	if got := statusHits.Load(); got != 1 {
+		t.Fatalf("status hits = %d, want 1", got)
+	}
+	if got := blocksHits.Load(); got != 1 {
+		t.Fatalf("blocks hits = %d, want 1", got)
+	}
+	if got := richHits.Load(); got != 1 {
+		t.Fatalf("richlist hits = %d, want 1", got)
+	}
+}
+
+func mustReadBody(t *testing.T, resp *http.Response) string {
+	t.Helper()
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
 }

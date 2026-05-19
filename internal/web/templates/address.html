@@ -9,6 +9,7 @@
       <div>
         <p class="eyebrow">Address</p>
         <h1 class="mono wrap">{{$page.Address.Address}}</h1>
+        {{if $page.Address.Label}}<p class="label-chip">{{$page.Address.Label}}</p>{{end}}
       </div>
     </div>
 

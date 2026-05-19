@@ -56,6 +56,21 @@
   <section class="section sidebar">
     <div class="section-header">
       <div>
+        <h2>Snapshot</h2>
+        <p>Short-window activity signals from the indexed tip.</p>
+      </div>
+    </div>
+    <dl class="detail-grid compact-grid">
+      <div><dt>Tip age</dt><dd>{{$page.Summary.TipAge}}</dd></div>
+      <div><dt>Index freshness</dt><dd>{{$page.Summary.IndexAge}}</dd></div>
+      <div><dt>Avg block gap</dt><dd>{{$page.Summary.AverageBlockGap}}</dd></div>
+      <div><dt>Avg tx / block</dt><dd>{{$page.Summary.AverageTxPerBlk}}</dd></div>
+    </dl>
+  </section>
+
+  <section class="section sidebar">
+    <div class="section-header">
+      <div>
         <h2>Top addresses</h2>
         <p>Current balances from the indexed snapshot.</p>
       </div>
@@ -66,7 +81,8 @@
         <div class="list-main">
           <span class="rank">#{{.Rank}}</span>
           <div>
-            <strong class="mono">{{shortHash .Address}}</strong>
+            <strong>{{if .Label}}{{.Label}}{{else}}<span class="mono">{{shortHash .Address}}</span>{{end}}</strong>
+            {{if .Label}}<span class="mono">{{shortHash .Address}}</span>{{end}}
             <span>{{.TxCount}} txs</span>
           </div>
         </div>

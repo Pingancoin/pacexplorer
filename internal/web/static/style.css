@@ -318,6 +318,28 @@ tbody tr:last-child td {
   font-weight: 600;
 }
 
+.compact-grid {
+  padding-top: 0;
+}
+
+.label-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-top: 10px;
+  padding: 0 10px;
+  border: 1px solid rgba(15, 123, 108, 0.18);
+  border-radius: 999px;
+  background: rgba(15, 123, 108, 0.08);
+  color: var(--accent-strong);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.inline-chip {
+  margin-top: 8px;
+}
+
 .hero-state {
   padding: 30px 22px;
 }

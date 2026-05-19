@@ -62,7 +62,10 @@
         <div class="list-row neutral">
           <div class="list-main">
             {{if .Address}}
-            <a href="/address/{{.Address}}" class="mono wrap">{{.Address}}</a>
+            <div>
+              <a href="/address/{{.Address}}" class="mono wrap">{{.Address}}</a>
+              {{if .Label}}<span class="label-chip inline-chip">{{.Label}}</span>{{end}}
+            </div>
             {{else}}
             <span class="mono wrap">{{.PkScript}}</span>
             {{end}}

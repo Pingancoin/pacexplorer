@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Pingancoin/pacexplorer/internal/pacdata"
@@ -22,6 +23,20 @@ type Server struct {
 	client    *pacdata.Client
 	templates *template.Template
 	mux       *http.ServeMux
+	cacheTTL  time.Duration
+	labels    map[string]string
+	cacheMu   sync.Mutex
+	cache     map[string]cacheEntry
+}
+
+type Options struct {
+	CacheTTL time.Duration
+	Labels   map[string]string
+}
+
+type cacheEntry struct {
+	expiresAt time.Time
+	value     any
 }
 
 type ViewData struct {
@@ -37,6 +52,14 @@ type HomePage struct {
 	RecentBlocks []BlockListItem
 	RichList     []RichListItem
 	BlockPager   Pager
+	Summary      HomeSummary
+}
+
+type HomeSummary struct {
+	AverageBlockGap string
+	AverageTxPerBlk string
+	TipAge          string
+	IndexAge        string
 }
 
 type BlockPage struct {
@@ -77,6 +100,7 @@ type BlockListItem struct {
 type RichListItem struct {
 	Rank     int
 	Address  string
+	Label    string
 	Balance  string
 	Received string
 	TxCount  int
@@ -103,12 +127,14 @@ type InputView struct {
 type OutputView struct {
 	Index    uint32
 	Address  string
+	Label    string
 	Value    string
 	PkScript string
 }
 
 type AddressHeader struct {
 	Address      string
+	Label        string
 	Balance      string
 	Received     string
 	Sent         string
@@ -143,9 +169,11 @@ type Pager struct {
 	NextLink   string
 }
 
-func New(client *pacdata.Client) (*Server, error) {
+func New(client *pacdata.Client, opts Options) (*Server, error) {
 	funcs := template.FuncMap{
-		"shortHash": shortHash,
+		"shortHash":           shortHash,
+		"humanDuration":       humanDuration,
+		"humanDurationSigned": humanDurationSigned,
 	}
 	templates, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/*.html")
 	if err != nil {
@@ -155,6 +183,9 @@ func New(client *pacdata.Client) (*Server, error) {
 		client:    client,
 		templates: templates,
 		mux:       http.NewServeMux(),
+		cacheTTL:  opts.CacheTTL,
+		labels:    cloneLabels(opts.Labels),
+		cache:     map[string]cacheEntry{},
 	}
 	s.routes()
 	return s, nil
@@ -179,8 +210,15 @@ func (s *Server) routes() {
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
+	status, err := s.client.Status(r.Context())
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"ok":false,"upstream":"unreachable"}` + "\n"))
+		return
+	}
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte("ok\n"))
+	_, _ = fmt.Fprintf(w, `{"ok":true,"network":%q,"indexed_height":%d,"indexed_at":%q}`+"\n", status.Network, status.IndexedHeight, status.IndexedAt.UTC().Format(time.RFC3339))
 }
 
 func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
@@ -188,7 +226,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound, "Page not found")
 		return
 	}
-	status, err := s.client.Status(r.Context())
+	status, err := s.status(r.Context())
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
@@ -199,7 +237,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	richlist, err := s.client.RichListPage(r.Context(), 1, 10)
+	richlist, err := s.richListPage(r.Context(), 1, 10)
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
@@ -209,6 +247,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 		items = append(items, RichListItem{
 			Rank:     i + 1,
 			Address:  entry.Address,
+			Label:    s.labelFor(entry.Address),
 			Balance:  pacdata.FormatPAC(entry.Balance),
 			Received: pacdata.FormatPAC(entry.Received),
 			TxCount:  entry.TxCount,
@@ -223,6 +262,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			RecentBlocks: blocks,
 			RichList:     items,
 			BlockPager:   pager,
+			Summary:      summarizeHome(status, blocks, time.Now().UTC()),
 		},
 	})
 }
@@ -233,12 +273,12 @@ func (s *Server) handleBlock(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound, "Block not found")
 		return
 	}
-	status, err := s.client.Status(r.Context())
+	status, err := s.status(r.Context())
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	block, err := s.client.Block(r.Context(), id)
+	block, err := s.block(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, pacdata.ErrNotFound) {
 			s.renderError(w, r, http.StatusNotFound, "Block not found")
@@ -286,12 +326,12 @@ func (s *Server) handleTx(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound, "Transaction not found")
 		return
 	}
-	status, err := s.client.Status(r.Context())
+	status, err := s.status(r.Context())
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	tx, err := s.client.Tx(r.Context(), txid)
+	tx, err := s.tx(r.Context(), txid)
 	if err != nil {
 		if errors.Is(err, pacdata.ErrNotFound) {
 			s.renderError(w, r, http.StatusNotFound, "Transaction not found")
@@ -315,6 +355,7 @@ func (s *Server) handleTx(w http.ResponseWriter, r *http.Request) {
 		outputs = append(outputs, OutputView{
 			Index:    vout.N,
 			Address:  vout.Address,
+			Label:    s.labelFor(vout.Address),
 			Value:    pacdata.FormatPAC(vout.Value),
 			PkScript: vout.PkScript,
 		})
@@ -349,12 +390,12 @@ func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
 		s.renderError(w, r, http.StatusNotFound, "Address not found")
 		return
 	}
-	status, err := s.client.Status(r.Context())
+	status, err := s.status(r.Context())
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	record, err := s.client.Address(r.Context(), address)
+	record, err := s.address(r.Context(), address)
 	if err != nil {
 		if errors.Is(err, pacdata.ErrNotFound) {
 			s.renderError(w, r, http.StatusNotFound, "Address not found")
@@ -365,12 +406,12 @@ func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
 	}
 	utxoPage := queryInt(r, "utxo_page", 1)
 	historyPage := queryInt(r, "history_page", 1)
-	utxoList, err := s.client.AddressUTXOs(r.Context(), address, utxoPage, 10)
+	utxoList, err := s.addressUTXOs(r.Context(), address, utxoPage, 10)
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
 	}
-	historyList, err := s.client.AddressHistory(r.Context(), address, historyPage, 10)
+	historyList, err := s.addressHistory(r.Context(), address, historyPage, 10)
 	if err != nil {
 		s.renderUpstreamError(w, r, err)
 		return
@@ -406,6 +447,7 @@ func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
 		Content: AddressPage{
 			Address: AddressHeader{
 				Address:      record.Address,
+				Label:        s.labelFor(record.Address),
 				Balance:      pacdata.FormatPAC(record.Balance),
 				Received:     pacdata.FormatPAC(record.Received),
 				Sent:         pacdata.FormatPAC(record.Sent),
@@ -429,23 +471,27 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	if isNumeric(query) {
-		if _, err := s.client.Block(ctx, query); err == nil {
+		if _, err := s.block(ctx, query); err == nil {
 			http.Redirect(w, r, "/block/"+query, http.StatusSeeOther)
 			return
 		}
 	}
 	if isHexHash(query) {
-		if _, err := s.client.Block(ctx, query); err == nil {
+		if _, err := s.block(ctx, query); err == nil {
 			http.Redirect(w, r, "/block/"+query, http.StatusSeeOther)
 			return
 		}
-		if _, err := s.client.Tx(ctx, query); err == nil {
+		if _, err := s.tx(ctx, query); err == nil {
 			http.Redirect(w, r, "/tx/"+query, http.StatusSeeOther)
 			return
 		}
 	}
-	if _, err := s.client.Address(ctx, query); err == nil {
+	if _, err := s.address(ctx, query); err == nil {
 		http.Redirect(w, r, "/address/"+query, http.StatusSeeOther)
+		return
+	}
+	if address, ok := s.findAddressByLabel(query); ok {
+		http.Redirect(w, r, "/address/"+address, http.StatusSeeOther)
 		return
 	}
 	s.renderError(w, r, http.StatusNotFound, "No block, transaction, or address matched that search")
@@ -455,7 +501,7 @@ func (s *Server) loadRecentBlocks(ctx context.Context, status pacdata.Status, pa
 	if count <= 0 {
 		return nil, Pager{}, nil
 	}
-	list, err := s.client.Blocks(ctx, page, count)
+	list, err := s.blocks(ctx, page, count)
 	if err != nil {
 		return nil, Pager{}, err
 	}
@@ -477,12 +523,13 @@ func (s *Server) loadRecentBlocks(ctx context.Context, status pacdata.Status, pa
 
 func (s *Server) render(w http.ResponseWriter, name string, statusCode int, data ViewData) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(statusCode)
 	_ = s.templates.ExecuteTemplate(w, name, data)
 }
 
 func (s *Server) renderError(w http.ResponseWriter, r *http.Request, statusCode int, message string) {
-	status, _ := s.client.Status(context.Background())
+	status, _ := s.status(context.Background())
 	s.render(w, "error", statusCode, ViewData{
 		Title:     "Explorer",
 		ActiveNav: "error",
@@ -573,4 +620,184 @@ func otherField(field string) string {
 		return "history_page"
 	}
 	return "utxo_page"
+}
+
+func (s *Server) status(ctx context.Context) (pacdata.Status, error) {
+	return cachedFetch(s, "status", func() (pacdata.Status, error) {
+		return s.client.Status(ctx)
+	})
+}
+
+func (s *Server) block(ctx context.Context, id string) (pacdata.Block, error) {
+	return cachedFetch(s, "block:"+id, func() (pacdata.Block, error) {
+		return s.client.Block(ctx, id)
+	})
+}
+
+func (s *Server) blocks(ctx context.Context, page int, limit int) (pacdata.BlockListResponse, error) {
+	key := fmt.Sprintf("blocks:%d:%d", page, limit)
+	return cachedFetch(s, key, func() (pacdata.BlockListResponse, error) {
+		return s.client.Blocks(ctx, page, limit)
+	})
+}
+
+func (s *Server) tx(ctx context.Context, txid string) (pacdata.Tx, error) {
+	return cachedFetch(s, "tx:"+txid, func() (pacdata.Tx, error) {
+		return s.client.Tx(ctx, txid)
+	})
+}
+
+func (s *Server) address(ctx context.Context, address string) (pacdata.Address, error) {
+	return cachedFetch(s, "address:"+address, func() (pacdata.Address, error) {
+		return s.client.Address(ctx, address)
+	})
+}
+
+func (s *Server) richListPage(ctx context.Context, page int, limit int) (pacdata.RichListResponse, error) {
+	key := fmt.Sprintf("richlist:%d:%d", page, limit)
+	return cachedFetch(s, key, func() (pacdata.RichListResponse, error) {
+		return s.client.RichListPage(ctx, page, limit)
+	})
+}
+
+func (s *Server) addressUTXOs(ctx context.Context, address string, page int, limit int) (pacdata.AddressUTXOListResponse, error) {
+	key := fmt.Sprintf("utxos:%s:%d:%d", address, page, limit)
+	return cachedFetch(s, key, func() (pacdata.AddressUTXOListResponse, error) {
+		return s.client.AddressUTXOs(ctx, address, page, limit)
+	})
+}
+
+func (s *Server) addressHistory(ctx context.Context, address string, page int, limit int) (pacdata.AddressHistoryListResponse, error) {
+	key := fmt.Sprintf("history:%s:%d:%d", address, page, limit)
+	return cachedFetch(s, key, func() (pacdata.AddressHistoryListResponse, error) {
+		return s.client.AddressHistory(ctx, address, page, limit)
+	})
+}
+
+func cachedFetch[T any](s *Server, key string, fetch func() (T, error)) (T, error) {
+	var zero T
+	if s.cacheTTL <= 0 {
+		return fetch()
+	}
+	now := time.Now()
+	s.cacheMu.Lock()
+	if entry, ok := s.cache[key]; ok && now.Before(entry.expiresAt) {
+		if typed, ok := entry.value.(T); ok {
+			s.cacheMu.Unlock()
+			return typed, nil
+		}
+		delete(s.cache, key)
+	}
+	s.cacheMu.Unlock()
+
+	value, err := fetch()
+	if err != nil {
+		return zero, err
+	}
+
+	s.cacheMu.Lock()
+	s.cache[key] = cacheEntry{
+		expiresAt: now.Add(s.cacheTTL),
+		value:     value,
+	}
+	s.cacheMu.Unlock()
+	return value, nil
+}
+
+func (s *Server) labelFor(address string) string {
+	if address == "" {
+		return ""
+	}
+	return s.labels[address]
+}
+
+func (s *Server) findAddressByLabel(query string) (string, bool) {
+	query = strings.TrimSpace(strings.ToLower(query))
+	if query == "" {
+		return "", false
+	}
+	for address, label := range s.labels {
+		if strings.ToLower(strings.TrimSpace(label)) == query {
+			return address, true
+		}
+	}
+	return "", false
+}
+
+func cloneLabels(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		k = strings.TrimSpace(k)
+		v = strings.TrimSpace(v)
+		if k == "" || v == "" {
+			continue
+		}
+		out[k] = v
+	}
+	return out
+}
+
+func summarizeHome(status pacdata.Status, blocks []BlockListItem, now time.Time) HomeSummary {
+	summary := HomeSummary{
+		TipAge:   "n/a",
+		IndexAge: humanDuration(now.Sub(status.IndexedAt)),
+	}
+	if len(blocks) > 0 {
+		summary.TipAge = humanDuration(now.Sub(blocks[0].Time))
+		var txTotal int
+		for _, block := range blocks {
+			txTotal += block.TxCount
+		}
+		summary.AverageTxPerBlk = fmt.Sprintf("%.2f", float64(txTotal)/float64(len(blocks)))
+	}
+	if len(blocks) > 1 {
+		var totalGap time.Duration
+		for i := 0; i < len(blocks)-1; i++ {
+			gap := blocks[i].Time.Sub(blocks[i+1].Time)
+			if gap < 0 {
+				gap = -gap
+			}
+			totalGap += gap
+		}
+		summary.AverageBlockGap = humanDuration(totalGap / time.Duration(len(blocks)-1))
+	}
+	if summary.AverageBlockGap == "" {
+		summary.AverageBlockGap = "n/a"
+	}
+	if summary.AverageTxPerBlk == "" {
+		summary.AverageTxPerBlk = "n/a"
+	}
+	if status.IndexedAt.IsZero() {
+		summary.IndexAge = "n/a"
+	}
+	return summary
+}
+
+func humanDuration(d time.Duration) string {
+	if d < 0 {
+		d = -d
+	}
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh %dm", int(d.Hours()), int(d.Minutes())%60)
+	default:
+		return fmt.Sprintf("%dd %dh", int(d.Hours()/24), int(d.Hours())%24)
+	}
+}
+
+func humanDurationSigned(d time.Duration) string {
+	if d == 0 {
+		return "0s"
+	}
+	if d < 0 {
+		return "-" + humanDuration(-d)
+	}
+	return humanDuration(d)
 }
