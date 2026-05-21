@@ -1,0 +1,26 @@
+[Unit]
+Description=Pingancoin pacexplorer mainnet web explorer
+After=network-online.target pacdata-mainnet.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pacexplorer
+Group=pacexplorer
+EnvironmentFile=/etc/pingancoin/pacexplorer-mainnet.env
+ExecStart=/usr/local/bin/pacexplorer \
+  --listen ${PACEXPLORER_LISTEN} \
+  --pacdata ${PACEXPLORER_PACDATA_URL} \
+  --cachettl ${PACEXPLORER_CACHE_TTL} \
+  --labels ${PACEXPLORER_LABELS}
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/etc/pingancoin
+
+[Install]
+WantedBy=multi-user.target
