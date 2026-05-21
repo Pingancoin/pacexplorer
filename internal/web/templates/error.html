@@ -4,11 +4,11 @@
 {{template "statusbar" .}}
 <main class="shell detail-layout">
   <section class="section hero-state">
-    <p class="eyebrow">Explorer</p>
+    <p class="eyebrow">{{t .Lang "explorer"}}</p>
     <h1>{{.Error}}</h1>
-    <p>The explorer is still up. This page just could not resolve the requested chain object.</p>
+    <p>{{t .Lang "error_hint"}}</p>
     <div class="action-row">
-      <a href="/">Back to overview</a>
+      <a href="/">{{t .Lang "back_overview"}}</a>
     </div>
   </section>
 </main>
