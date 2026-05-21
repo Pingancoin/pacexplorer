@@ -1,0 +1,51 @@
+# Pingancoin public explorer reverse proxy.
+#
+# This proxy intentionally exposes only:
+# - the read-only explorer UI at /
+# - the read-only pacdata API at /api/
+#
+# Do not proxy public traffic directly to pacd RPC. pacd RPC should stay bound
+# to 127.0.0.1 and be consumed by trusted local services only.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name rpc.pingancoin.org;
+
+    access_log /var/log/nginx/pacexplorer-access.log;
+    error_log /var/log/nginx/pacexplorer-error.log;
+
+    client_max_body_size 1m;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer-when-downgrade always;
+
+    location = /healthz {
+        proxy_pass http://127.0.0.1:9709/healthz;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:9609/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /rpc/ {
+        return 404;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:9709;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
