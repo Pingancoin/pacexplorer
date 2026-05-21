@@ -7,8 +7,8 @@
   <section class="section">
     <div class="section-header">
       <div>
-        <h1>Latest blocks</h1>
-        <p>The indexed tip and the most recent chain activity.</p>
+        <h1>{{t .Lang "latest_blocks"}}</h1>
+        <p>{{t .Lang "latest_blocks_hint"}}</p>
       </div>
       <div class="tip-hash">{{shortHash .Status.IndexedHash}}</div>
     </div>
@@ -16,12 +16,12 @@
       <table>
         <thead>
           <tr>
-            <th>Height</th>
-            <th>Hash</th>
-            <th>Time (UTC)</th>
+            <th>{{t .Lang "height"}}</th>
+            <th>{{t .Lang "hash"}}</th>
+            <th>{{t .Lang "time_utc"}}</th>
             <th>Txs</th>
-            <th>Difficulty</th>
-            <th>Miner Reward</th>
+            <th>{{t .Lang "difficulty"}}</th>
+            <th>{{t .Lang "miner_reward"}}</th>
           </tr>
         </thead>
         <tbody>
@@ -36,7 +36,7 @@
           </tr>
           {{else}}
           <tr>
-            <td colspan="6" class="empty">No blocks indexed yet.</td>
+            <td colspan="6" class="empty">{{t .Lang "empty_blocks"}}</td>
           </tr>
           {{end}}
         </tbody>
@@ -44,10 +44,10 @@
     </div>
     {{if gt $page.BlockPager.TotalPages 1}}
     <div class="pager-row">
-      <span class="pager-meta">Page {{$page.BlockPager.Page}} of {{$page.BlockPager.TotalPages}}</span>
+      <span class="pager-meta">{{t .Lang "page"}} {{$page.BlockPager.Page}} {{t .Lang "page_of"}} {{$page.BlockPager.TotalPages}}</span>
       <div class="pager">
-        {{if $page.BlockPager.PrevLink}}<a href="{{$page.BlockPager.PrevLink}}">Previous</a>{{end}}
-        {{if $page.BlockPager.NextLink}}<a href="{{$page.BlockPager.NextLink}}">Next</a>{{end}}
+        {{if $page.BlockPager.PrevLink}}<a href="{{$page.BlockPager.PrevLink}}">{{t .Lang "previous"}}</a>{{end}}
+        {{if $page.BlockPager.NextLink}}<a href="{{$page.BlockPager.NextLink}}">{{t .Lang "next"}}</a>{{end}}
       </div>
     </div>
     {{end}}
@@ -56,23 +56,23 @@
   <section class="section sidebar">
     <div class="section-header">
       <div>
-        <h2>Snapshot</h2>
-        <p>Short-window activity signals from the indexed tip.</p>
+        <h2>{{t .Lang "snapshot"}}</h2>
+        <p>{{t .Lang "snapshot_hint"}}</p>
       </div>
     </div>
     <dl class="detail-grid compact-grid">
-      <div><dt>Tip age</dt><dd>{{$page.Summary.TipAge}}</dd></div>
-      <div><dt>Index freshness</dt><dd>{{$page.Summary.IndexAge}}</dd></div>
-      <div><dt>Avg block gap</dt><dd>{{$page.Summary.AverageBlockGap}}</dd></div>
-      <div><dt>Avg tx / block</dt><dd>{{$page.Summary.AverageTxPerBlk}}</dd></div>
+      <div><dt>{{t .Lang "tip_age"}}</dt><dd>{{$page.Summary.TipAge}}</dd></div>
+      <div><dt>{{t .Lang "index_freshness"}}</dt><dd>{{$page.Summary.IndexAge}}</dd></div>
+      <div><dt>{{t .Lang "avg_block_gap"}}</dt><dd>{{$page.Summary.AverageBlockGap}}</dd></div>
+      <div><dt>{{t .Lang "avg_tx_block"}}</dt><dd>{{$page.Summary.AverageTxPerBlk}}</dd></div>
     </dl>
   </section>
 
   <section class="section sidebar">
     <div class="section-header">
       <div>
-        <h2>Top addresses</h2>
-        <p>Current balances from the indexed snapshot.</p>
+        <h2>{{t .Lang "top_addresses"}}</h2>
+        <p>{{t .Lang "top_addresses_hint"}}</p>
       </div>
     </div>
     <div class="list">
@@ -83,7 +83,7 @@
           <div>
             <strong>{{if .Label}}{{.Label}}{{else}}<span class="mono">{{shortHash .Address}}</span>{{end}}</strong>
             {{if .Label}}<span class="mono">{{shortHash .Address}}</span>{{end}}
-            <span>{{.TxCount}} txs</span>
+            <span>{{.TxCount}} {{t $.Lang "txs"}}</span>
           </div>
         </div>
         <div class="list-value">
@@ -92,7 +92,7 @@
         </div>
       </a>
       {{else}}
-      <div class="empty">No addresses indexed yet.</div>
+      <div class="empty">{{t .Lang "empty_addresses"}}</div>
       {{end}}
     </div>
   </section>
