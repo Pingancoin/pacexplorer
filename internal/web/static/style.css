@@ -33,6 +33,10 @@ button, input {
   font: inherit;
 }
 
+select {
+  font: inherit;
+}
+
 .shell {
   width: min(1200px, calc(100vw - 32px));
   margin: 0 auto;
@@ -110,7 +114,8 @@ button, input {
   gap: 10px;
 }
 
-.searchbar input {
+.searchbar input,
+.language-select select {
   min-width: 0;
   height: 42px;
   padding: 0 14px;
@@ -133,6 +138,29 @@ button, input {
   color: #fff;
   border: 0;
   font-weight: 600;
+}
+
+.language-select {
+  display: grid;
+  gap: 4px;
+  min-width: 138px;
+}
+
+.language-select span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.language-select select {
+  padding-right: 34px;
+  appearance: none;
+  background:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%) calc(100% - 18px) 18px / 6px 6px no-repeat,
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%) calc(100% - 12px) 18px / 6px 6px no-repeat,
+    var(--surface);
 }
 
 .searchbar button:hover,
@@ -409,6 +437,7 @@ tbody tr:last-child td {
 @media (max-width: 760px) {
   .topbar-inner,
   .searchbar,
+  .language-select,
   .footer-inner,
   .section-header,
   .pager-row {
