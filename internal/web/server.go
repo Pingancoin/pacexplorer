@@ -43,9 +43,16 @@ type ViewData struct {
 	Title     string
 	ActiveNav string
 	Now       time.Time
+	Lang      string
+	Languages []LanguageOption
 	Status    pacdata.Status
 	Content   any
 	Error     string
+}
+
+type LanguageOption struct {
+	Code  string
+	Label string
 }
 
 type HomePage struct {
@@ -174,6 +181,7 @@ func New(client *pacdata.Client, opts Options) (*Server, error) {
 		"shortHash":           shortHash,
 		"humanDuration":       humanDuration,
 		"humanDurationSigned": humanDurationSigned,
+		"t":                   translate,
 	}
 	templates, err := template.New("").Funcs(funcs).ParseFS(assets, "templates/*.html")
 	if err != nil {
@@ -253,7 +261,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 			TxCount:  entry.TxCount,
 		})
 	}
-	s.render(w, "home", http.StatusOK, ViewData{
+	s.render(w, r, "home", http.StatusOK, ViewData{
 		Title:     "Pingancoin Explorer",
 		ActiveNav: "home",
 		Now:       time.Now(),
@@ -295,7 +303,7 @@ func (s *Server) handleBlock(w http.ResponseWriter, r *http.Request) {
 	if block.Height < status.IndexedHeight {
 		nextLink = fmt.Sprintf("/block/%d", block.Height+1)
 	}
-	s.render(w, "block", http.StatusOK, ViewData{
+	s.render(w, r, "block", http.StatusOK, ViewData{
 		Title:     fmt.Sprintf("Block %d", block.Height),
 		ActiveNav: "block",
 		Now:       time.Now(),
@@ -360,7 +368,7 @@ func (s *Server) handleTx(w http.ResponseWriter, r *http.Request) {
 			PkScript: vout.PkScript,
 		})
 	}
-	s.render(w, "tx", http.StatusOK, ViewData{
+	s.render(w, r, "tx", http.StatusOK, ViewData{
 		Title:     "Transaction " + shortHash(tx.Hash),
 		ActiveNav: "tx",
 		Now:       time.Now(),
@@ -439,7 +447,7 @@ func (s *Server) handleAddress(w http.ResponseWriter, r *http.Request) {
 			Net:       pacdata.FormatPAC(item.Net),
 		})
 	}
-	s.render(w, "address", http.StatusOK, ViewData{
+	s.render(w, r, "address", http.StatusOK, ViewData{
 		Title:     "Address " + shortHash(record.Address),
 		ActiveNav: "address",
 		Now:       time.Now(),
@@ -521,7 +529,19 @@ func (s *Server) loadRecentBlocks(ctx context.Context, status pacdata.Status, pa
 	return items, pagerFromPageInfo(list.PageInfo, "/"), nil
 }
 
-func (s *Server) render(w http.ResponseWriter, name string, statusCode int, data ViewData) {
+func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, statusCode int, data ViewData) {
+	lang := requestLang(r)
+	if r.URL.Query().Get("lang") != "" {
+		http.SetCookie(w, &http.Cookie{
+			Name:     "pacexplorer_lang",
+			Value:    lang,
+			Path:     "/",
+			MaxAge:   60 * 60 * 24 * 365,
+			SameSite: http.SameSiteLaxMode,
+		})
+	}
+	data.Lang = lang
+	data.Languages = languageOptions()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(statusCode)
@@ -530,7 +550,7 @@ func (s *Server) render(w http.ResponseWriter, name string, statusCode int, data
 
 func (s *Server) renderError(w http.ResponseWriter, r *http.Request, statusCode int, message string) {
 	status, _ := s.status(context.Background())
-	s.render(w, "error", statusCode, ViewData{
+	s.render(w, r, "error", statusCode, ViewData{
 		Title:     "Explorer",
 		ActiveNav: "error",
 		Now:       time.Now(),
@@ -541,6 +561,48 @@ func (s *Server) renderError(w http.ResponseWriter, r *http.Request, statusCode 
 
 func (s *Server) renderUpstreamError(w http.ResponseWriter, r *http.Request, err error) {
 	s.renderError(w, r, http.StatusBadGateway, "Explorer could not reach pacdata right now.")
+}
+
+func requestLang(r *http.Request) string {
+	if lang := normalizeLang(r.URL.Query().Get("lang")); lang != "" {
+		return lang
+	}
+	if cookie, err := r.Cookie("pacexplorer_lang"); err == nil {
+		if lang := normalizeLang(cookie.Value); lang != "" {
+			return lang
+		}
+	}
+	for _, part := range strings.Split(r.Header.Get("Accept-Language"), ",") {
+		if lang := normalizeLang(strings.TrimSpace(strings.Split(part, ";")[0])); lang != "" {
+			return lang
+		}
+	}
+	return "en"
+}
+
+func normalizeLang(lang string) string {
+	lang = strings.ToLower(strings.TrimSpace(lang))
+	switch {
+	case lang == "en" || strings.HasPrefix(lang, "en-"):
+		return "en"
+	case lang == "zh" || lang == "zh-cn" || lang == "zh-hans" || strings.HasPrefix(lang, "zh-hans-"):
+		return "zh-CN"
+	case lang == "ja" || strings.HasPrefix(lang, "ja-"):
+		return "ja"
+	case lang == "ko" || strings.HasPrefix(lang, "ko-"):
+		return "ko"
+	default:
+		return ""
+	}
+}
+
+func languageOptions() []LanguageOption {
+	return []LanguageOption{
+		{Code: "en", Label: "English"},
+		{Code: "zh-CN", Label: "简体中文"},
+		{Code: "ja", Label: "日本語"},
+		{Code: "ko", Label: "한국어"},
+	}
 }
 
 func isNumeric(input string) bool {
