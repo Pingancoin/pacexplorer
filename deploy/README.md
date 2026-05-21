@@ -23,3 +23,14 @@ sudo systemctl enable --now pacexplorer-mainnet
 curl -s http://127.0.0.1:9709/healthz
 systemctl status pacexplorer-mainnet
 ```
+
+## Public reverse proxy
+
+The nginx example in `deploy/nginx/pacexplorer-mainnet.conf.example` exposes:
+
+- `/` as the read-only block explorer UI
+- `/api/` as the read-only `pacdata` API
+- `/healthz` as the explorer health endpoint
+
+It deliberately does not expose `pacd` RPC. Keep `pacd` bound to
+`127.0.0.1:9509` and let only trusted local services call it.
