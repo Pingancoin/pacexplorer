@@ -10,7 +10,7 @@
 server {
     listen 80;
     listen [::]:80;
-    server_name rpc.pingancoin.org;
+    server_name explorer.pingancoin.org;
 
     access_log /var/log/nginx/pacexplorer-access.log;
     error_log /var/log/nginx/pacexplorer-error.log;
