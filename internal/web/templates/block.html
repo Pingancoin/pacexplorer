@@ -7,40 +7,40 @@
   <section class="section">
     <div class="section-header">
       <div>
-        <p class="eyebrow">Block</p>
+        <p class="eyebrow">{{t .Lang "block"}}</p>
         <h1>#{{$page.Block.Height}}</h1>
       </div>
       <div class="pager">
-        {{if $page.PrevLink}}<a href="{{$page.PrevLink}}">Previous</a>{{end}}
-        {{if $page.NextLink}}<a href="{{$page.NextLink}}">Next</a>{{end}}
+        {{if $page.PrevLink}}<a href="{{$page.PrevLink}}">{{t .Lang "previous"}}</a>{{end}}
+        {{if $page.NextLink}}<a href="{{$page.NextLink}}">{{t .Lang "next"}}</a>{{end}}
       </div>
     </div>
 
     <dl class="detail-grid">
-      <div><dt>Hash</dt><dd class="mono wrap">{{$page.Block.Hash}}</dd></div>
-      <div><dt>Previous</dt><dd class="mono wrap"><a href="/block/{{$page.Block.PrevHash}}">{{shortHash $page.Block.PrevHash}}</a></dd></div>
-      <div><dt>Time</dt><dd>{{$page.Block.Time.Format "2006-01-02 15:04:05 UTC"}}</dd></div>
-      <div><dt>Transactions</dt><dd>{{$page.Block.TxCount}}</dd></div>
-      <div><dt>Difficulty</dt><dd>{{$page.Block.Difficulty}}</dd></div>
-      <div><dt>Reward</dt><dd>{{$page.Block.Subsidy}} PAC</dd></div>
-      <div><dt>Confirmations</dt><dd>{{$page.Block.Confirmations}}</dd></div>
-      <div><dt>Tip</dt><dd>{{if $page.IsTip}}yes{{else}}no{{end}}</dd></div>
+      <div><dt>{{t .Lang "hash"}}</dt><dd class="mono wrap">{{$page.Block.Hash}}</dd></div>
+      <div><dt>{{t .Lang "previous"}}</dt><dd class="mono wrap"><a href="/block/{{$page.Block.PrevHash}}">{{shortHash $page.Block.PrevHash}}</a></dd></div>
+      <div><dt>{{t .Lang "time"}}</dt><dd>{{$page.Block.Time.Format "2006-01-02 15:04:05 UTC"}}</dd></div>
+      <div><dt>{{t .Lang "transactions"}}</dt><dd>{{$page.Block.TxCount}}</dd></div>
+      <div><dt>{{t .Lang "difficulty"}}</dt><dd>{{$page.Block.Difficulty}}</dd></div>
+      <div><dt>{{t .Lang "reward"}}</dt><dd>{{$page.Block.Subsidy}} PAC</dd></div>
+      <div><dt>{{t .Lang "confirmations"}}</dt><dd>{{$page.Block.Confirmations}}</dd></div>
+      <div><dt>{{t .Lang "tip"}}</dt><dd>{{if $page.IsTip}}{{t .Lang "yes"}}{{else}}{{t .Lang "no"}}{{end}}</dd></div>
     </dl>
   </section>
 
   <section class="section">
     <div class="section-header">
       <div>
-        <h2>Transactions</h2>
-        <p>Every transaction ID included in this block.</p>
+        <h2>{{t .Lang "transactions"}}</h2>
+        <p>{{t .Lang "block_transactions_hint"}}</p>
       </div>
     </div>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Index</th>
-            <th>Transaction</th>
+            <th>{{t .Lang "index"}}</th>
+            <th>{{t .Lang "transaction"}}</th>
           </tr>
         </thead>
         <tbody>
@@ -51,7 +51,7 @@
           </tr>
           {{else}}
           <tr>
-            <td colspan="2" class="empty">This block has no indexed transactions.</td>
+            <td colspan="2" class="empty">{{t .Lang "empty_block_txs"}}</td>
           </tr>
           {{end}}
         </tbody>
