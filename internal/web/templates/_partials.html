@@ -1,6 +1,6 @@
 {{define "head"}}
 <!doctype html>
-<html lang="en">
+<html lang="{{.Lang}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,38 +17,57 @@
       <a href="/" class="brand-mark">P</a>
       <div class="brand-copy">
         <a href="/" class="brand-name">Pingancoin Explorer</a>
-        <span class="brand-sub">Read-only chain view backed by pacdata</span>
+        <span class="brand-sub">{{t .Lang "subline"}}</span>
       </div>
     </div>
     <form action="/search" method="get" class="searchbar">
-      <input type="search" name="q" placeholder="Search height, block hash, txid, address, or label" autocomplete="off">
-      <button type="submit">Search</button>
+      <input type="search" name="q" placeholder="{{t .Lang "search_placeholder"}}" autocomplete="off">
+      <button type="submit">{{t .Lang "search"}}</button>
     </form>
+    <label class="language-select">
+      <span>{{t .Lang "language"}}</span>
+      <select id="language-select" aria-label="{{t .Lang "language"}}">
+        {{range .Languages}}
+        <option value="{{.Code}}" {{if eq $.Lang .Code}}selected{{end}}>{{.Label}}</option>
+        {{end}}
+      </select>
+    </label>
   </div>
 </header>
+<script>
+  (function () {
+    var select = document.getElementById('language-select');
+    if (!select) return;
+    select.addEventListener('change', function () {
+      var url = new URL(window.location.href);
+      url.searchParams.set('lang', select.value);
+      window.location.href = url.toString();
+    });
+  })();
+</script>
 {{end}}
 
 {{define "statusbar"}}
 <section class="statusband">
   <div class="shell metrics">
     <div class="metric">
-      <span class="metric-label">Network</span>
-      <strong>{{if .Status.Network}}{{.Status.Network}}{{else}}offline{{end}}</strong>
+      <span class="metric-label">{{t .Lang "network"}}</span>
+      <strong>{{if .Status.Network}}{{.Status.Network}}{{else}}{{t .Lang "offline"}}{{end}}</strong>
     </div>
     <div class="metric">
-      <span class="metric-label">Indexed Height</span>
+      <span class="metric-label">{{t .Lang "indexed_height"}}</span>
       <strong>{{.Status.IndexedHeight}}</strong>
     </div>
     <div class="metric">
-      <span class="metric-label">Blocks</span>
+      <span class="metric-label">{{t .Lang "blocks"}}</span>
       <strong>{{.Status.BlockCount}}</strong>
     </div>
     <div class="metric">
-      <span class="metric-label">Transactions</span>
+      <span class="metric-label">{{t .Lang "transactions"}}</span>
       <strong>{{.Status.TxCount}}</strong>
     </div>
     <div class="metric">
-      <span class="metric-label">Addresses</span>
+      <span class="metric-label">{{t .Lang "addresses"}}</span>
       <strong>{{.Status.AddressCount}}</strong>
     </div>
   </div>
@@ -58,8 +77,8 @@
 {{define "footer"}}
 <footer class="footer">
   <div class="shell footer-inner">
-    <span>Pingancoin explorer</span>
-    <span>Indexed at {{if .Status.IndexedAt.IsZero}}n/a{{else}}{{.Status.IndexedAt.Format "2006-01-02 15:04:05 MST"}}{{end}}</span>
+    <span>{{t .Lang "footer_brand"}}</span>
+    <span>{{t .Lang "indexed_at"}} {{if .Status.IndexedAt.IsZero}}n/a{{else}}{{.Status.IndexedAt.Format "2006-01-02 15:04:05 MST"}}{{end}}</span>
   </div>
 </footer>
 </body>
