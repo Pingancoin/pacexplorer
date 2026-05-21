@@ -7,19 +7,19 @@
   <section class="section">
     <div class="section-header">
       <div>
-        <p class="eyebrow">Address</p>
+        <p class="eyebrow">{{t .Lang "address"}}</p>
         <h1 class="mono wrap">{{$page.Address.Address}}</h1>
         {{if $page.Address.Label}}<p class="label-chip">{{$page.Address.Label}}</p>{{end}}
       </div>
     </div>
 
     <dl class="detail-grid">
-      <div><dt>Balance</dt><dd>{{$page.Address.Balance}} PAC</dd></div>
-      <div><dt>Received</dt><dd>{{$page.Address.Received}} PAC</dd></div>
-      <div><dt>Sent</dt><dd>{{$page.Address.Sent}} PAC</dd></div>
-      <div><dt>Transactions</dt><dd>{{$page.Address.TxCount}}</dd></div>
+      <div><dt>{{t .Lang "balance"}}</dt><dd>{{$page.Address.Balance}} PAC</dd></div>
+      <div><dt>{{t .Lang "received"}}</dt><dd>{{$page.Address.Received}} PAC</dd></div>
+      <div><dt>{{t .Lang "sent"}}</dt><dd>{{$page.Address.Sent}} PAC</dd></div>
+      <div><dt>{{t .Lang "transactions"}}</dt><dd>{{$page.Address.TxCount}}</dd></div>
       <div><dt>UTXOs</dt><dd>{{$page.Address.UTXOCount}}</dd></div>
-      <div><dt>History Entries</dt><dd>{{$page.Address.HistoryCount}}</dd></div>
+      <div><dt>{{t .Lang "history_entries"}}</dt><dd>{{$page.Address.HistoryCount}}</dd></div>
     </dl>
   </section>
 
@@ -27,18 +27,18 @@
     <div class="section">
       <div class="section-header">
         <div>
-          <h2>Spendable outputs</h2>
-          <p>Current UTXOs held by this address.</p>
+          <h2>{{t .Lang "spendable_outputs"}}</h2>
+          <p>{{t .Lang "spendable_outputs_hint"}}</p>
         </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Tx</th>
-              <th>Vout</th>
-              <th>Height</th>
-              <th>Value</th>
+              <th>{{t .Lang "tx"}}</th>
+              <th>{{t .Lang "vout"}}</th>
+              <th>{{t .Lang "height"}}</th>
+              <th>{{t .Lang "value"}}</th>
             </tr>
           </thead>
           <tbody>
@@ -51,7 +51,7 @@
             </tr>
             {{else}}
             <tr>
-              <td colspan="4" class="empty">No UTXOs indexed for this address.</td>
+              <td colspan="4" class="empty">{{t .Lang "empty_utxos"}}</td>
             </tr>
             {{end}}
           </tbody>
@@ -59,10 +59,10 @@
       </div>
       {{if gt $page.UTXOPager.TotalPages 1}}
       <div class="pager-row">
-        <span class="pager-meta">Page {{$page.UTXOPager.Page}} of {{$page.UTXOPager.TotalPages}}</span>
+        <span class="pager-meta">{{t .Lang "page"}} {{$page.UTXOPager.Page}} {{t .Lang "page_of"}} {{$page.UTXOPager.TotalPages}}</span>
         <div class="pager">
-          {{if $page.UTXOPager.PrevLink}}<a href="{{$page.UTXOPager.PrevLink}}">Previous</a>{{end}}
-          {{if $page.UTXOPager.NextLink}}<a href="{{$page.UTXOPager.NextLink}}">Next</a>{{end}}
+          {{if $page.UTXOPager.PrevLink}}<a href="{{$page.UTXOPager.PrevLink}}">{{t $.Lang "previous"}}</a>{{end}}
+          {{if $page.UTXOPager.NextLink}}<a href="{{$page.UTXOPager.NextLink}}">{{t $.Lang "next"}}</a>{{end}}
         </div>
       </div>
       {{end}}
@@ -71,19 +71,19 @@
     <div class="section">
       <div class="section-header">
         <div>
-          <h2>History</h2>
-          <p>Received, sent, and net movement by transaction.</p>
+          <h2>{{t .Lang "history"}}</h2>
+          <p>{{t .Lang "history_hint"}}</p>
         </div>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>Tx</th>
-              <th>Height</th>
-              <th>Received</th>
-              <th>Sent</th>
-              <th>Net</th>
+              <th>{{t .Lang "tx"}}</th>
+              <th>{{t .Lang "height"}}</th>
+              <th>{{t .Lang "received"}}</th>
+              <th>{{t .Lang "sent"}}</th>
+              <th>{{t .Lang "net"}}</th>
             </tr>
           </thead>
           <tbody>
@@ -97,7 +97,7 @@
             </tr>
             {{else}}
             <tr>
-              <td colspan="5" class="empty">No history indexed for this address.</td>
+              <td colspan="5" class="empty">{{t .Lang "empty_history"}}</td>
             </tr>
             {{end}}
           </tbody>
@@ -105,10 +105,10 @@
       </div>
       {{if gt $page.HistoryPager.TotalPages 1}}
       <div class="pager-row">
-        <span class="pager-meta">Page {{$page.HistoryPager.Page}} of {{$page.HistoryPager.TotalPages}}</span>
+        <span class="pager-meta">{{t .Lang "page"}} {{$page.HistoryPager.Page}} {{t .Lang "page_of"}} {{$page.HistoryPager.TotalPages}}</span>
         <div class="pager">
-          {{if $page.HistoryPager.PrevLink}}<a href="{{$page.HistoryPager.PrevLink}}">Previous</a>{{end}}
-          {{if $page.HistoryPager.NextLink}}<a href="{{$page.HistoryPager.NextLink}}">Next</a>{{end}}
+          {{if $page.HistoryPager.PrevLink}}<a href="{{$page.HistoryPager.PrevLink}}">{{t $.Lang "previous"}}</a>{{end}}
+          {{if $page.HistoryPager.NextLink}}<a href="{{$page.HistoryPager.NextLink}}">{{t $.Lang "next"}}</a>{{end}}
         </div>
       </div>
       {{end}}
